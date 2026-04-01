@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LifeRhythm — Routine Stability Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #0a0e14;
+    --bg2:       #111620;
+    --bg3:       #181f2d;
+    --border:    rgba(255,255,255,0.07);
+    --accent:    #4af4a0;
+    --accent2:   #4ab8f4;
+    --accent3:   #f4a04a;
+    --warn:      #f45a4a;
+    --text:      #e8edf5;
+    --muted:     #6b7a94;
+    --card-glow: 0 0 40px rgba(74,244,160,0.05);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid bg ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(74,244,160,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(74,244,160,0.025) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .noise {
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0; opacity: .4;
+  }
+
+  .wrap { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* ── Header ── */
+  header {
+    padding: 48px 0 40px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .logo-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: .2em;
+    color: var(--accent); text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-tag::before {
+    content: '';
+    width: 24px; height: 1px;
+    background: var(--accent);
+  }
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.2rem, 5vw, 3.6rem);
+    font-weight: 800; line-height: 1.05;
+    letter-spacing: -.03em;
+  }
+  h1 span { color: var(--accent); }
+  .subtitle {
+    color: var(--muted); font-size: .95rem; margin-top: 4px;
+    max-width: 480px; line-height: 1.6;
+  }
+
+  /* ── Service pills ── */
+  .services-row {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin-bottom: 40px;
+  }
+  .svc-pill {
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: .05em;
+    color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .svc-pill .dot { width:6px;height:6px;border-radius:50%; }
+  .dot-mine  { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .dot-peer  { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  .dot-pub   { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); }
+
+  /* ── Step tabs ── */
+  .steps {
+    display: flex; gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+    margin-bottom: 32px;
+  }
+  .step-btn {
+    flex: 1; padding: 14px 8px;
+    background: var(--bg2);
+    border: none; cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: .8rem; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: all .2s; border-right: 1px solid var(--border);
+    position: relative;
+  }
+  .step-btn:last-child { border-right: none; }
+  .step-btn.active {
+    background: var(--bg3); color: var(--text);
+  }
+  .step-btn.active::after {
+    content: '';
+    position: absolute; bottom: 0; left: 10%; right: 10%;
+    height: 2px; background: var(--accent);
+    border-radius: 2px 2px 0 0;
+  }
+  .step-icon { font-size: 1.3rem; }
+  .step-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; color: var(--muted);
+  }
+
+  /* ── Panel ── */
+  .panel { display: none; }
+  .panel.visible { display: block; animation: fadeUp .3s ease; }
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(12px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 16px;
+    box-shadow: var(--card-glow);
+  }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 1rem;
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .card-title span { color: var(--accent); font-size: 1.1rem; }
+
+  /* ── Form elements ── */
+  .field-group {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr));
+    gap: 16px; margin-bottom: 16px;
+  }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: .08em;
+    color: var(--muted); text-transform: uppercase;
+  }
+  input[type=time], input[type=number], select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: .88rem;
+    outline: none;
+    transition: border-color .2s;
+    width: 100%;
+  }
+  input[type=time]:focus, input[type=number]:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(74,244,160,.08);
+  }
+  input[type=time]::-webkit-calendar-picker-indicator {
+    filter: invert(.4);
+  }
+
+  /* ── Day grid ── */
+  .day-labels {
+    display: grid; grid-template-columns: 80px repeat(7,1fr);
+    gap: 8px; margin-bottom: 8px;
+    font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted);
+    text-align: center;
+  }
+  .day-row {
+    display: grid; grid-template-columns: 80px repeat(7,1fr);
+    gap: 8px; margin-bottom: 8px; align-items: center;
+  }
+  .day-row-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    text-align: right; padding-right: 8px;
+  }
+  .day-row input[type=time] { padding: 8px 6px; font-size: .78rem; }
+
+  /* ── Checkboxes for exercise types ── */
+  .exercise-types {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px;
+  }
+  .type-chip {
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: .82rem; cursor: pointer;
+    transition: all .15s; color: var(--muted);
+    user-select: none;
+  }
+  .type-chip.selected {
+    border-color: var(--accent);
+    background: rgba(74,244,160,.1);
+    color: var(--accent);
+  }
+
+  /* ── Buttons ── */
+  .btn-row { display: flex; gap: 12px; margin-top: 24px; }
+  .btn {
+    padding: 13px 28px;
+    border-radius: 10px;
+    border: none; cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: .9rem;
+    transition: all .2s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #0a0e14;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(74,244,160,.3); }
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-secondary:hover { border-color: var(--text); color: var(--text); }
+  .btn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+
+  /* ── Results ── */
+  #results { display: none; }
+
+  .score-hero {
+    text-align: center; padding: 40px 20px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 20px; margin-bottom: 20px;
+    position: relative; overflow: hidden;
+  }
+  .score-hero::before {
+    content: '';
+    position: absolute; top:-80px; left:50%; transform:translateX(-50%);
+    width: 300px; height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(74,244,160,.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .score-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing:.2em; color: var(--muted);
+    text-transform: uppercase; margin-bottom: 12px;
+  }
+  .score-number {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(4rem, 12vw, 7rem);
+    font-weight: 800; line-height: 1;
+    color: var(--accent);
+  }
+  .score-tag {
+    display: inline-block; margin-top: 12px;
+    padding: 4px 20px;
+    border-radius: 20px; font-size: .85rem;
+    font-weight: 600;
+  }
+
+  /* ── Breakdown bars ── */
+  .breakdown-grid {
+    display: grid; grid-template-columns: repeat(3,1fr);
+    gap: 16px; margin-bottom: 20px;
+  }
+  @media(max-width:600px){ .breakdown-grid { grid-template-columns:1fr; } }
+  .breakdown-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+  }
+  .bc-header {
+    display: flex; justify-content: space-between;
+    align-items: center; margin-bottom: 12px;
+  }
+  .bc-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing:.1em; color: var(--muted);
+    text-transform: uppercase;
+  }
+  .bc-score {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 1.4rem;
+  }
+  .bar-track {
+    height: 6px; background: var(--bg3);
+    border-radius: 6px; overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 6px;
+    transition: width 1s cubic-bezier(.4,0,.2,1);
+  }
+  .bar-weight {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; color: var(--muted); margin-top: 6px;
+  }
+
+  /* ── Alerts ── */
+  .alerts-section { margin-bottom: 20px; }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: .9rem;
+    color: var(--muted); text-transform: uppercase;
+    letter-spacing: .08em; margin-bottom: 12px;
+  }
+  .alert-item {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 14px 16px;
+    background: rgba(244,90,74,.06);
+    border: 1px solid rgba(244,90,74,.15);
+    border-radius: 10px; margin-bottom: 8px;
+    font-size: .88rem; line-height: 1.5;
+  }
+  .alert-icon { flex-shrink: 0; margin-top: 1px; }
+
+  .rec-item {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 14px 16px;
+    background: rgba(74,244,160,.04);
+    border: 1px solid rgba(74,244,160,.12);
+    border-radius: 10px; margin-bottom: 8px;
+    font-size: .88rem; line-height: 1.5;
+  }
+
+  /* ── External services panel ── */
+  .ext-grid {
+    display: grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr));
+    gap: 16px;
+  }
+  .ext-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+    position: relative; overflow: hidden;
+  }
+  .ext-card-badge {
+    position: absolute; top: 16px; right: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: .08em;
+    padding: 2px 8px; border-radius: 10px;
+  }
+  .badge-mine  { background: rgba(74,244,160,.15); color: var(--accent); }
+  .badge-peer  { background: rgba(74,184,244,.15); color: var(--accent2); }
+  .badge-pub   { background: rgba(244,160,74,.15); color: var(--accent3); }
+  .ext-name {
+    font-family: 'Syne', sans-serif; font-weight: 700;
+    font-size: .95rem; margin-bottom: 6px; margin-right: 60px;
+  }
+  .ext-desc { font-size: .82rem; color: var(--muted); line-height: 1.5; }
+  .ext-status {
+    margin-top: 12px; font-family: 'DM Mono', monospace;
+    font-size: 11px; display: flex; align-items: center; gap: 6px;
+  }
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--muted);
+  }
+  .status-dot.live { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  /* ── Spinner ── */
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid rgba(74,244,160,.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    display: inline-block; vertical-align: middle; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-msg { display: none; align-items: center; margin-top: 16px; color: var(--muted); font-size:.88rem; }
+  .loading-msg.show { display: flex; }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center; padding: 32px 0 0;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    border-top: 1px solid var(--border);
+    margin-top: 40px;
+  }
+
+  .api-endpoint-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 18px;
+    font-family: 'DM Mono', monospace;
+    font-size: .82rem; color: var(--accent2);
+    margin-top: 12px; word-break: break-all;
+  }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="wrap">
+
+  <!-- Header -->
+  <header>
+    <div class="logo-tag">Cloud App Development · Lifestyle Stability App</div>
+    <h1>Life<span>Rhythm</span></h1>
+    <p class="subtitle">Track your sleep, meals, exercise, screen time, food habits, and health activity to receive a personalised Routine Stability Index — powered by 6 integrated web services.</p>
+  </header>
+
+  <!-- Service pills -->
+  <div class="services-row">
+    <div class="svc-pill"><span class="dot dot-mine"></span>Routine Stability API (yours)</div>
+    <div class="svc-pill"><span class="dot dot-peer"></span>Classmate: ScreenSense API</div>
+    <div class="svc-pill"><span class="dot dot-peer" style="background:#a78bfa;box-shadow:0 0 6px #a78bfa"></span>Classmate: Food Prediction API</div>
+    <div class="svc-pill"><span class="dot dot-peer" style="background:#f472b6;box-shadow:0 0 6px #f472b6"></span>Classmate: Health Activity API</div>
+    <div class="svc-pill"><span class="dot dot-pub"></span>Open-Meteo Weather</div>
+    <div class="svc-pill"><span class="dot dot-pub" style="background:#fb923c;box-shadow:0 0 6px #fb923c"></span>Open-Meteo UV Index</div>
+  </div>
+
+  <!-- Step tabs -->
+  <div class="steps">
+    <button class="step-btn active" onclick="gotoStep(0)">
+      <span class="step-icon">🌙</span>
+      <span>Sleep</span>
+      <span class="step-num">01</span>
+    </button>
+    <button class="step-btn" onclick="gotoStep(1)">
+      <span class="step-icon">🍽️</span>
+      <span>Meals</span>
+      <span class="step-num">02</span>
+    </button>
+    <button class="step-btn" onclick="gotoStep(2)">
+      <span class="step-icon">🏃</span>
+      <span>Exercise</span>
+      <span class="step-num">03</span>
+    </button>
+    <button class="step-btn" onclick="gotoStep(3)">
+      <span class="step-icon">📱</span>
+      <span>Screen Time</span>
+      <span class="step-num">04</span>
+    </button>
+    <button class="step-btn" onclick="gotoStep(4)">
+      <span class="step-icon">🛒</span>
+      <span>Food</span>
+      <span class="step-num">05</span>
+    </button>
+    <button class="step-btn" onclick="gotoStep(5)">
+      <span class="step-icon">❤️</span>
+      <span>Health</span>
+      <span class="step-num">06</span>
+    </button>
+    <button class="step-btn" onclick="gotoStep(6)">
+      <span class="step-icon">🌐</span>
+      <span>Services</span>
+      <span class="step-num">07</span>
+    </button>
+  </div>
+
+  <!-- ── Panel 0: Sleep ── -->
+  <div class="panel visible" id="panel-0">
+    <div class="card">
+      <div class="card-title"><span>🌙</span> Sleep Schedule — Last 7 Days</div>
+
+      <div class="day-labels">
+        <div></div>
+        <div>Mon</div><div>Tue</div><div>Wed</div>
+        <div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+      </div>
+
+      <div class="day-row">
+        <div class="day-row-label">Bedtime</div>
+        <input type="time" id="s0" value="23:00">
+        <input type="time" id="s1" value="23:00">
+        <input type="time" id="s2" value="23:30">
+        <input type="time" id="s3" value="23:00">
+        <input type="time" id="s4" value="23:15">
+        <input type="time" id="s5" value="01:00">
+        <input type="time" id="s6" value="00:30">
+      </div>
+      <div class="day-row">
+        <div class="day-row-label">Wake</div>
+        <input type="time" id="w0" value="07:00">
+        <input type="time" id="w1" value="07:00">
+        <input type="time" id="w2" value="07:15">
+        <input type="time" id="w3" value="07:00">
+        <input type="time" id="w4" value="07:10">
+        <input type="time" id="w5" value="09:00">
+        <input type="time" id="w6" value="08:30">
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="gotoStep(1)">Next → Meals</button>
+    </div>
+  </div>
+
+  <!-- ── Panel 1: Meals ── -->
+  <div class="panel" id="panel-1">
+    <div class="card">
+      <div class="card-title"><span>🍽️</span> Meal Times — Last 5 Days</div>
+
+      <div class="day-labels" style="grid-template-columns:80px repeat(3,1fr)">
+        <div></div><div>Breakfast</div><div>Lunch</div><div>Dinner</div>
+      </div>
+
+      <div id="meal-rows"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="gotoStep(0)">← Back</button>
+      <button class="btn btn-primary"   onclick="gotoStep(2)">Next → Exercise</button>
+    </div>
+  </div>
+
+  <!-- ── Panel 2: Exercise ── -->
+  <div class="panel" id="panel-2">
+    <div class="card">
+      <div class="card-title"><span>🏃</span> Exercise Habits</div>
+      <div class="field-group">
+        <div class="field">
+          <label>Days / Week</label>
+          <input type="number" id="ex-freq" min="0" max="7" value="3">
+        </div>
+        <div class="field">
+          <label>Minutes / Session</label>
+          <input type="number" id="ex-dur" min="0" max="300" value="45">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Activity Types (select all that apply)</label>
+        <div class="exercise-types" id="ex-types">
+          <div class="type-chip selected" data-type="running">Running</div>
+          <div class="type-chip" data-type="cycling">Cycling</div>
+          <div class="type-chip selected" data-type="yoga">Yoga</div>
+          <div class="type-chip" data-type="swimming">Swimming</div>
+          <div class="type-chip" data-type="gym">Gym</div>
+          <div class="type-chip" data-type="walking">Walking</div>
+          <div class="type-chip" data-type="sport">Team Sport</div>
+          <div class="type-chip" data-type="pilates">Pilates</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="gotoStep(1)">← Back</button>
+      <button class="btn btn-primary" onclick="gotoStep(3)">Next → Screen Time</button>
+    </div>
+  </div>
+
+  <!-- ── Panel 3: Screen Time ── -->
+  <div class="panel" id="panel-3">
+    <div class="card">
+      <div class="card-title"><span>📱</span> Screen Time — Add App Usage</div>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:20px;line-height:1.6">Log your daily app usage. This is sent to the <strong style="color:var(--accent2)">ScreenSense API</strong> to analyse your digital behaviour patterns and how screen time affects your lifestyle stability.</p>
+
+      <div id="usage-logs">
+        <!-- rows added dynamically -->
+      </div>
+
+      <button onclick="addUsageRow()" style="margin-top:12px;padding:9px 20px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:.85rem;cursor:pointer;width:100%;transition:all .2s" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
+        + Add Another App
+      </button>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="gotoStep(2)">← Back</button>
+      <button class="btn btn-primary" onclick="gotoStep(4)">Next → Food</button>
+    </div>
+  </div>
+
+  <!-- ── Panel 4: Food Budget ── -->
+  <div class="panel" id="panel-4">
+    <div class="card">
+      <div class="card-title"><span>🛒</span> Food & Grocery — Budget Planner</div>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:20px;line-height:1.6">Log your grocery items and budget. This is sent to the <strong style="color:#a78bfa">Food Prediction API</strong> to analyse your food habits and predict spending patterns.</p>
+
+      <div class="field-group" style="grid-template-columns:1fr 1fr;margin-bottom:16px">
+        <div class="field">
+          <label>Household Size</label>
+          <input type="number" id="food-household" min="1" max="20" value="1">
+        </div>
+        <div class="field">
+          <label>Weekly Budget (€)</label>
+          <input type="number" id="food-budget" min="0" value="80">
+        </div>
+      </div>
+
+      <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px">Grocery Items</div>
+      <div id="grocery-logs"></div>
+      <button onclick="addGroceryRow()" style="margin-top:10px;padding:9px 20px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:.85rem;cursor:pointer;width:100%;transition:all .2s" onmouseover="this.style.borderColor='#a78bfa';this.style.color='#a78bfa'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
+        + Add Grocery Item
+      </button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="gotoStep(3)">← Back</button>
+      <button class="btn btn-primary" onclick="gotoStep(5)">Next → Health</button>
+    </div>
+  </div>
+
+  <!-- ── Panel 5: Health Activity ── -->
+  <div class="panel" id="panel-5">
+    <div class="card">
+      <div class="card-title"><span>❤️</span> Health Activity Logs</div>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:20px;line-height:1.6">Log your health activities. This is sent to the <strong style="color:#f472b6">Health API</strong> to analyse your physical activity patterns alongside your routine.</p>
+
+      <div id="health-logs"></div>
+      <button onclick="addHealthRow()" style="margin-top:10px;padding:9px 20px;border-radius:8px;border:1px dashed var(--border);background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:.85rem;cursor:pointer;width:100%;transition:all .2s" onmouseover="this.style.borderColor='#f472b6';this.style.color='#f472b6'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
+        + Add Health Activity
+      </button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="gotoStep(4)">← Back</button>
+      <button class="btn btn-primary" id="analyse-btn" onclick="runAnalysis()">Analyse My Routine ✦</button>
+    </div>
+    <div class="loading-msg" id="loading-msg">
+      <span class="spinner"></span>
+      Contacting 6 web services…
+    </div>
+  </div>
+
+  <!-- ── Panel 6: Services ── -->
+  <div class="panel" id="panel-6">
+    <div class="ext-grid">
+
+      <div class="ext-card">
+        <span class="ext-card-badge badge-mine">YOURS</span>
+        <div class="ext-name">Routine Stability API</div>
+        <div class="ext-desc">Analyses sleep, meal & exercise patterns to generate a 0–100 Routine Stability Index with personalised alerts.</div>
+        <div class="api-endpoint-box">POST /api/stability</div>
+        <div class="ext-status"><span class="status-dot live"></span>Deployed · Cloud Run</div>
+      </div>
+
+      <div class="ext-card" style="border-color:rgba(74,184,244,0.3)">
+        <span class="ext-card-badge badge-peer">CLASSMATE</span>
+        <div class="ext-name">ScreenSense API</div>
+        <div class="ext-desc">Analyses app usage logs (app name, category, start/end time) to return a digital behaviour pattern score and screen time insights.</div>
+        <div class="api-endpoint-box">POST /api/v1/analysis/usage</div>
+        <div id="screensense-status-display" style="margin-top:10px;padding:8px 12px;background:rgba(74,184,244,0.06);border:1px solid rgba(74,184,244,0.15);border-radius:8px;font-size:.8rem;color:var(--muted)">Run analysis to see ScreenSense result →</div>
+        <div class="ext-status" style="margin-top:10px"><span class="status-dot live" style="background:var(--accent2);box-shadow:0 0 6px var(--accent2)"></span>Live · elasticbeanstalk.com</div>
+      </div>
+
+      <div class="ext-card">
+        <span class="ext-card-badge badge-pub">PUBLIC</span>
+        <div class="ext-name">Open-Meteo Weather</div>
+        <div class="ext-desc">Fetches local temperature & UV index to contextualise exercise recommendations. No API key required.</div>
+        <div class="api-endpoint-box">GET /v1/forecast?latitude=…</div>
+        <div class="ext-status"><span class="status-dot live"></span>Live · open-meteo.com</div>
+      </div>
+
+      <div class="ext-card" style="border-color:rgba(167,139,250,0.3)">
+        <span class="ext-card-badge badge-peer">CLASSMATE</span>
+        <div class="ext-name">Food Prediction API</div>
+        <div class="ext-desc">Accepts grocery logs and budget to predict food spending patterns and provide nutrition-aware recommendations.</div>
+        <div class="api-endpoint-box" style="color:#a78bfa">POST /predict</div>
+        <div id="food-status-display" style="margin-top:10px;padding:8px 12px;background:rgba(167,139,250,0.06);border:1px solid rgba(167,139,250,0.15);border-radius:8px;font-size:.8rem;color:var(--muted)">Run analysis to see Food API result →</div>
+        <div class="ext-status" style="margin-top:10px"><span class="status-dot live" style="background:#a78bfa;box-shadow:0 0 6px #a78bfa"></span>Live · elasticbeanstalk.com</div>
+      </div>
+
+      <div class="ext-card" style="border-color:rgba(244,114,182,0.3)">
+        <span class="ext-card-badge badge-peer">CLASSMATE</span>
+        <div class="ext-name">Health Activity API</div>
+        <div class="ext-desc">Analyses health activity logs including steps, heart rate, and activity duration to return a health pattern score.</div>
+        <div class="api-endpoint-box" style="color:#f472b6">POST /api/health</div>
+        <div id="health-status-display" style="margin-top:10px;padding:8px 12px;background:rgba(244,114,182,0.06);border:1px solid rgba(244,114,182,0.15);border-radius:8px;font-size:.8rem;color:var(--muted)">Run analysis to see Health API result →</div>
+        <div class="ext-status" style="margin-top:10px"><span class="status-dot live" style="background:#f472b6;box-shadow:0 0 6px #f472b6"></span>Live · 13.60.233.151:5000</div>
+      </div>
+
+      <div class="ext-card" style="border-color:rgba(251,146,60,0.3);background:linear-gradient(135deg,#181f2d 60%,rgba(251,146,60,0.05))">
+        <span class="ext-card-badge" style="background:rgba(251,146,60,0.15);color:#fb923c">PUBLIC</span>
+        <div class="ext-name">Open-Meteo UV Index</div>
+        <div class="ext-desc">Fetches real-time UV index for your location. Warns users when UV is dangerously high for outdoor exercise and suggests safer time windows.</div>
+        <div class="api-endpoint-box" style="color:#fb923c">GET /v1/forecast?hourly=uv_index</div>
+        <div id="uv-live-display" style="margin-top:12px;padding:10px 14px;background:rgba(251,146,60,0.08);border:1px solid rgba(251,146,60,0.2);border-radius:8px;font-size:.83rem;color:var(--muted)">
+          Run analysis to fetch live UV data →
+        </div>
+        <div class="ext-status" style="margin-top:10px"><span class="status-dot live" style="background:#fb923c;box-shadow:0 0 6px #fb923c"></span>Live · open-meteo.com</div>
+      </div>
+
+    </div>
+    <div class="btn-row" style="margin-top:20px">
+      <button class="btn btn-secondary" onclick="gotoStep(5)">← Back to Health</button>
+    </div>
+  </div>
+
+  <!-- ── Results ── -->
+  <div id="results">
+    <hr style="border-color:var(--border);margin:32px 0">
+
+    <!-- Score hero -->
+    <div class="score-hero">
+      <div class="score-label">Routine Stability Index</div>
+      <div class="score-number" id="res-score">—</div>
+      <div><span class="score-tag" id="res-label-tag">—</span></div>
+      <div style="margin-top:16px;font-size:.82rem;color:var(--muted);font-family:'DM Mono',monospace" id="res-ts"></div>
+    </div>
+
+    <!-- Breakdown -->
+    <div class="breakdown-grid" style="grid-template-columns:repeat(4,1fr)">
+      <div class="breakdown-card">
+        <div class="bc-header">
+          <span class="bc-name">🌙 Sleep</span>
+          <span class="bc-score" id="bc-sleep" style="color:var(--accent)">—</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="bar-sleep" style="width:0%;background:var(--accent)"></div></div>
+        <div class="bar-weight">Weight: 35%</div>
+      </div>
+      <div class="breakdown-card">
+        <div class="bc-header">
+          <span class="bc-name">🍽️ Meals</span>
+          <span class="bc-score" id="bc-meals" style="color:var(--accent2)">—</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="bar-meals" style="width:0%;background:var(--accent2)"></div></div>
+        <div class="bar-weight">Weight: 30%</div>
+      </div>
+      <div class="breakdown-card">
+        <div class="bc-header">
+          <span class="bc-name">🏃 Exercise</span>
+          <span class="bc-score" id="bc-exercise" style="color:var(--accent3)">—</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="bar-exercise" style="width:0%;background:var(--accent3)"></div></div>
+        <div class="bar-weight">Weight: 20%</div>
+      </div>
+      <div class="breakdown-card" style="border-color:rgba(74,184,244,0.25)">
+        <div class="bc-header">
+          <span class="bc-name">📱 Screen</span>
+          <span class="bc-score" id="bc-screen" style="color:var(--accent2)">—</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="bar-screen" style="width:0%;background:var(--accent2)"></div></div>
+        <div class="bar-weight">Weight: 15% · via ScreenSense</div>
+      </div>
+    </div>
+
+    <!-- Weather context -->
+    <div id="weather-card" style="display:none" class="card" id="weather-box">
+      <div class="card-title"><span>🌤️</span> Local Weather & UV Index <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);font-weight:400">via Open-Meteo</span></div>
+      <div id="weather-content" style="font-size:.88rem;color:var(--muted)"></div>
+    </div>
+
+    <!-- ScreenSense result card -->
+    <div id="screensense-card" style="display:none" class="card">
+      <div class="card-title"><span>📱</span> Screen Time Analysis <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);font-weight:400">via ScreenSense API</span></div>
+      <div id="screensense-content" style="font-size:.88rem;color:var(--muted)"></div>
+    </div>
+
+    <!-- Food API result card -->
+    <div id="food-card" style="display:none" class="card">
+      <div class="card-title"><span>🛒</span> Food Prediction Analysis <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);font-weight:400">via Food Prediction API</span></div>
+      <div id="food-content" style="font-size:.88rem;color:var(--muted)"></div>
+    </div>
+
+    <!-- Health API result card -->
+    <div id="health-card" style="display:none" class="card">
+      <div class="card-title"><span>❤️</span> Health Activity Analysis <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);font-weight:400">via Health Activity API</span></div>
+      <div id="health-content" style="font-size:.88rem;color:var(--muted)"></div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="alerts-section" id="alerts-section" style="display:none">
+      <div class="section-title">Irregularity Alerts</div>
+      <div id="alerts-list"></div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="alerts-section" id="recs-section" style="display:none">
+      <div class="section-title">Recommendations</div>
+      <div id="recs-list"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="resetForm()">↺ Start Over</button>
+    </div>
+  </div>
+
+</div><!-- /wrap -->
+
+<footer>
+  <p>LifeRhythm · Cloud Application Development · Integrates 6 web services</p>
+  <p style="margin-top:6px">Routine Stability API · ScreenSense · Food Prediction · Health Activity · Open-Meteo</p>
+</footer>
+
+<script>
+// ─── State ───────────────────────────────────────────────────
+let currentStep = 0;
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const MEALS = ['Mon','Tue','Wed','Thu','Fri'];
+const APPS = ['Instagram','TikTok','YouTube','Twitter/X','Facebook','Netflix','WhatsApp','Snapchat','Reddit','Gaming','Other'];
+const CATS = ['social','entertainment','productivity','communication','gaming','news','other'];
+
+// ─── API base URL — auto-detects local vs deployed ───────────
+/*const API_BASE = (() => {
+  const host = window.location.hostname;
+  if (!host || host === 'localhost' || host === '127.0.0.1') {
+    return 'http://localhost:8000';
+  }
+  return 'https://YOUR-CLOUD-RUN-URL.a.run.app';
+})();*/
+
+const API_BASE = (() => {
+  const host = window.location.hostname;
+  if (!host || host === 'localhost' || host === '127.0.0.1') {
+    return 'http://localhost:8000';
+  }
+  return 'https://2u736o5k8k.execute-api.us-east-1.amazonaws.com/prod';
+})();
+
+// ─── Call the Routine Stability API (local FastAPI or Cloud Run) ─
+async function callStabilityAPI(payload) {
+  const res = await fetch(`${API_BASE}/api/stability`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(`API returned ${res.status}: ${JSON.stringify(err.detail || err)}`);
+  }
+
+  return res.json();
+}
+
+
+// ─── Meal row builder ────────────────────────────────────────
+function buildMealRows() {
+  const defaults = {
+    breakfast: ['08:00','08:15','08:00','09:00','08:05'],
+    lunch:     ['13:00','13:10','12:45','14:00','13:05'],
+    dinner:    ['19:00','19:15','19:30','20:00','19:00']
+  };
+  const container = document.getElementById('meal-rows');
+  container.innerHTML = '';
+  MEALS.forEach((day, i) => {
+    const row = document.createElement('div');
+    row.className = 'day-row';
+    row.style.gridTemplateColumns = '80px repeat(3,1fr)';
+    row.innerHTML = `
+      <div class="day-row-label">${day}</div>
+      <input type="time" id="mb${i}" value="${defaults.breakfast[i]}">
+      <input type="time" id="ml${i}" value="${defaults.lunch[i]}">
+      <input type="time" id="md${i}" value="${defaults.dinner[i]}">
+    `;
+    container.appendChild(row);
+  });
+}
+buildMealRows();
+buildUsageRows();
+buildGroceryRows();
+buildHealthRows();
+
+// ─── Exercise type chips ─────────────────────────────────────
+document.querySelectorAll('.type-chip').forEach(chip => {
+  chip.addEventListener('click', () => chip.classList.toggle('selected'));
+});
+
+// ─── Step navigation ─────────────────────────────────────────
+function gotoStep(n) {
+  document.querySelectorAll('.panel').forEach((p,i) => p.classList.toggle('visible', i===n));
+  document.querySelectorAll('.step-btn').forEach((b,i) => b.classList.toggle('active', i===n));
+  currentStep = n;
+}
+
+// ─── Collect form data ───────────────────────────────────────
+function collectPayload() {
+  const sleepTimes = DAYS.map((_,i) => document.getElementById(`s${i}`).value).filter(Boolean);
+  const wakeTimes  = DAYS.map((_,i) => document.getElementById(`w${i}`).value).filter(Boolean);
+
+  const meals = MEALS.map((_,i) => ({
+    breakfast: document.getElementById(`mb${i}`).value || null,
+    lunch:     document.getElementById(`ml${i}`).value || null,
+    dinner:    document.getElementById(`md${i}`).value || null,
+  }));
+
+  const freq  = parseInt(document.getElementById('ex-freq').value) || 0;
+  const dur   = parseInt(document.getElementById('ex-dur').value)  || 0;
+  const types = [...document.querySelectorAll('.type-chip.selected')].map(c => c.dataset.type);
+
+  return {
+    user_id: 'web-user-' + Date.now(),
+    sleep: { sleep_times: sleepTimes, wake_times: wakeTimes },
+    meals,
+    exercise: { frequency_per_week: freq, duration_minutes: dur, types }
+  };
+}
+
+// ─── Weather + UV fetch (Open-Meteo) ─────────────────────────
+async function fetchWeather() {
+  try {
+    // Fetch current weather + hourly UV index for Dublin
+    const currentUrl = 'https://api.open-meteo.com/v1/forecast?latitude=53.34&longitude=-6.27&current=temperature_2m,weathercode,uv_index&hourly=uv_index&timezone=Europe%2FDublin&forecast_days=1';
+    const res  = await fetch(currentUrl);
+    const data = await res.json();
+    const c    = data.current;
+    const temp = c.temperature_2m;
+    const uv   = c.uv_index ?? 0;
+    const wcode = c.weathercode;
+
+    // Weather description
+    let weatherDesc = 'Clear';
+    if (wcode >= 80)      weatherDesc = 'Rainy / Showers';
+    else if (wcode >= 61) weatherDesc = 'Rainy';
+    else if (wcode >= 51) weatherDesc = 'Drizzle';
+    else if (wcode >= 45) weatherDesc = 'Foggy';
+    else if (wcode >= 3)  weatherDesc = 'Overcast';
+    else if (wcode >= 1)  weatherDesc = 'Partly Cloudy';
+
+    // Temp-based exercise tip
+    const exerciseTip = temp < 5
+      ? '❄️ Cold outside – consider indoor exercise today.'
+      : temp > 25
+      ? '☀️ Hot today – hydrate well if exercising outdoors.'
+      : '🌿 Good conditions for outdoor activity!';
+
+    // ── UV Index analysis ──────────────────────────────────────
+    let uvLevel, uvColor, uvAdvice, uvIcon;
+    if (uv <= 2) {
+      uvLevel = 'Low'; uvColor = '#4af4a0'; uvIcon = '🟢';
+      uvAdvice = 'Safe for outdoor exercise at any time.';
+    } else if (uv <= 5) {
+      uvLevel = 'Moderate'; uvColor = '#facc15'; uvIcon = '🟡';
+      uvAdvice = 'Wear sunscreen SPF 30+ if exercising outdoors.';
+    } else if (uv <= 7) {
+      uvLevel = 'High'; uvColor = '#fb923c'; uvIcon = '🟠';
+      uvAdvice = 'Limit outdoor exercise between 11am–3pm.';
+    } else if (uv <= 10) {
+      uvLevel = 'Very High'; uvColor = '#f45a4a'; uvIcon = '🔴';
+      uvAdvice = 'Avoid outdoor exercise midday. Exercise early morning or evening.';
+    } else {
+      uvLevel = 'Extreme'; uvColor = '#c084fc'; uvIcon = '🟣';
+      uvAdvice = 'Stay indoors for exercise. UV radiation is dangerous.';
+    }
+
+    // Peak UV hour from hourly data
+    const hourlyUV = data.hourly?.uv_index || [];
+    const peakUV   = Math.max(...hourlyUV);
+    const peakHour = hourlyUV.indexOf(peakUV);
+    const peakStr  = peakHour >= 0 ? `Peak today: UV ${peakUV.toFixed(1)} at ${String(peakHour).padStart(2,'0')}:00` : '';
+
+    // ── Update main weather card ───────────────────────────────
+    document.getElementById('weather-content').innerHTML = `
+      <div style="display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start">
+        <div>
+          <span style="color:var(--text);font-size:1.1rem;font-weight:600">${temp}°C</span>
+          <div style="font-size:.78rem;margin-top:2px;color:var(--muted)">${weatherDesc}</div>
+        </div>
+        <div style="flex:1;min-width:180px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+            <span style="font-size:.82rem;color:var(--muted)">UV Index:</span>
+            <span style="font-family:'DM Mono',monospace;font-size:.9rem;font-weight:700;color:${uvColor}">${uv.toFixed(1)} — ${uvLevel}</span>
+          </div>
+          <div style="height:6px;background:var(--bg3);border-radius:6px;overflow:hidden;margin-bottom:8px;max-width:200px">
+            <div style="height:100%;width:${Math.min(uv/12*100,100)}%;background:${uvColor};border-radius:6px;transition:width 1s ease"></div>
+          </div>
+          <div style="font-size:.82rem;color:var(--muted)">${uvIcon} ${uvAdvice}</div>
+          ${peakStr ? `<div style="font-size:.78rem;color:var(--muted);margin-top:4px;font-family:'DM Mono',monospace">${peakStr}</div>` : ''}
+        </div>
+        <div style="font-size:.82rem;color:var(--muted);align-self:center">${exerciseTip}</div>
+      </div>
+    `;
+    document.getElementById('weather-card').style.display = 'block';
+
+    // ── Update UV card in Services panel ──────────────────────
+    const uvDisplay = document.getElementById('uv-live-display');
+    if (uvDisplay) {
+      uvDisplay.style.background = `rgba(251,146,60,0.1)`;
+      uvDisplay.style.borderColor = uvColor;
+      uvDisplay.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="color:var(--text);font-weight:600">Live UV Index — Dublin</span>
+          <span style="font-family:'DM Mono',monospace;font-size:1rem;font-weight:700;color:${uvColor}">${uv.toFixed(1)}</span>
+        </div>
+        <div style="height:5px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-bottom:6px">
+          <div style="height:100%;width:${Math.min(uv/12*100,100)}%;background:${uvColor};border-radius:4px"></div>
+        </div>
+        <div style="color:${uvColor};font-size:.8rem;font-weight:600">${uvIcon} ${uvLevel} &nbsp;·&nbsp; ${uvAdvice}</div>
+        ${peakStr ? `<div style="color:var(--muted);font-size:.75rem;margin-top:4px;font-family:'DM Mono',monospace">${peakStr}</div>` : ''}
+      `;
+    }
+
+  } catch(e) {
+    // UV/weather non-critical, silently fail
+  }
+}
+
+// ─── Main analysis ───────────────────────────────────────────
+async function runAnalysis() {
+  const btn = document.getElementById('analyse-btn');
+  const loading = document.getElementById('loading-msg');
+  btn.disabled = true;
+  loading.classList.add('show');
+
+  const payload = collectPayload();
+
+  try {
+    // Call all APIs in parallel for speed
+    const [apiResult] = await Promise.all([
+      callStabilityAPI(payload),
+      fetchWeather(),
+      callScreenSense(),
+      callFoodAPI(),
+      callHealthAPI(),
+    ]);
+
+    renderResults(apiResult);
+
+  } catch (err) {
+    alert('Error connecting to Routine Stability API: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    loading.classList.remove('show');
+  }
+}
+
+// ─── Render results ───────────────────────────────────────────
+function renderResults(data) {
+  const rsi = data.routine_stability_index;
+  const overall = rsi.overall_score;
+
+  // Scroll to results
+  document.getElementById('results').style.display = 'block';
+  setTimeout(() => document.getElementById('results').scrollIntoView({ behavior:'smooth', block:'start' }), 100);
+
+  // Score
+  document.getElementById('res-score').textContent = overall.toFixed(1);
+  document.getElementById('res-ts').textContent = new Date(data.timestamp || Date.now()).toLocaleString();
+
+  // Label + colour
+  const labelEl = document.getElementById('res-label-tag');
+  labelEl.textContent = rsi.label;
+  const colours = { Excellent:'rgba(74,244,160,.15)', Good:'rgba(74,184,244,.15)', Moderate:'rgba(244,200,74,.15)', 'Needs Improvement':'rgba(244,160,74,.15)', Critical:'rgba(244,90,74,.15)' };
+  const textCols = { Excellent:'#4af4a0', Good:'#4ab8f4', Moderate:'#f4c84a', 'Needs Improvement':'#f4a04a', Critical:'#f45a4a' };
+  labelEl.style.background = colours[rsi.label] || 'transparent';
+  labelEl.style.color = textCols[rsi.label] || '#fff';
+
+  // Breakdown bars (sleep/meals/exercise from your API)
+  const bd = rsi.breakdown;
+  ['sleep','meals','exercise'].forEach(k => {
+    const s = bd[k]?.score ?? 0;
+    document.getElementById(`bc-${k}`).textContent = s.toFixed(1);
+    setTimeout(() => { document.getElementById(`bar-${k}`).style.width = s + '%'; }, 200);
+  });
+
+  // Screen score starts as pending — updated by renderScreenSense when ScreenSense responds
+  document.getElementById('bc-screen').textContent = '…';
+  document.getElementById('bc-screen').style.color = 'var(--muted)';
+
+  // Alerts
+  const alerts = data.irregularity_alerts || [];
+  if (alerts.length) {
+    document.getElementById('alerts-section').style.display = 'block';
+    document.getElementById('alerts-list').innerHTML = alerts.map(a =>
+      `<div class="alert-item"><span class="alert-icon">⚠️</span><span>${a}</span></div>`
+    ).join('');
+  }
+
+  // Recommendations
+  const recs = data.recommendations || [];
+  if (recs.length) {
+    document.getElementById('recs-section').style.display = 'block';
+    document.getElementById('recs-list').innerHTML = recs.map(r =>
+      `<div class="rec-item"><span>${r}</span></div>`
+    ).join('');
+  }
+}
+
+// ─── ScreenSense API call ─────────────────────────────────────
+const SCREENSENSE_BASE = 'http://Screensense-api-env.eba-axpayxy8.us-east-1.elasticbeanstalk.com';
+
+async function callScreenSense() {
+  const logs = collectUsageLogs();
+
+  // Always compute local score from inputs first so card is never empty
+  const localScore = computeLocalScreenScore(logs);
+  renderScreenSense({ _local: true, _localScore: localScore, _logs: logs });
+
+  if (!logs.length) return;
+
+  try {
+    const payload = {
+      userId: 'liferhythm-user-' + Date.now(),
+      usageLogs: logs
+    };
+
+    console.log('Calling ScreenSense API with:', payload);
+
+    const res = await fetch(`${SCREENSENSE_BASE}/api/v1/analysis/usage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    console.log('ScreenSense status:', res.status);
+
+    if (!res.ok) {
+      console.warn('ScreenSense returned', res.status, '— using local score');
+      return;
+    }
+
+    const data = await res.json();
+    console.log('ScreenSense response:', data);
+    // Override local with real API response
+    renderScreenSense({ ...data, _localScore: localScore, _logs: logs });
+
+  } catch(e) {
+    console.warn('ScreenSense API unavailable:', e.message, '— using local score');
+    // local score already rendered above, nothing more to do
+  }
+}
+
+// ─── Local screen score calculator (fallback + always runs) ──
+function computeLocalScreenScore(logs) {
+  if (!logs.length) return 100; // no usage = perfect
+
+  // Total screen minutes
+  let totalMins = 0;
+  let lateNightMins = 0; // usage after 22:00 or before 06:00
+
+  logs.forEach(log => {
+    const start = log.startTime ? new Date(log.startTime) : null;
+    const end   = log.endTime   ? new Date(log.endTime)   : null;
+    if (!start || !end) return;
+
+    const mins = Math.max(0, (end - start) / 60000);
+    totalMins += mins;
+
+    // Check if it's late night usage (bad for sleep routine)
+    const hour = start.getHours();
+    if (hour >= 22 || hour < 6) lateNightMins += mins;
+  });
+
+  // Score logic:
+  // 0-60 min/day → excellent (90-100)
+  // 60-120 min   → good (70-89)
+  // 120-240 min  → moderate (50-69)
+  // 240-360 min  → poor (25-49)
+  // 360+ min     → critical (0-24)
+  let base;
+  if      (totalMins <= 60)  base = 95;
+  else if (totalMins <= 120) base = 80;
+  else if (totalMins <= 240) base = 60;
+  else if (totalMins <= 360) base = 35;
+  else                       base = 15;
+
+  // Late night penalty (up to -30 points)
+  const lateNightPenalty = Math.min(lateNightMins / 60 * 15, 30);
+  const finalScore = Math.max(0, base - lateNightPenalty);
+
+  return Math.round(finalScore * 10) / 10;
+}
+
+function collectUsageLogs() {
+  const rows = document.querySelectorAll('.usage-row');
+  const logs = [];
+  rows.forEach(row => {
+    const app      = row.querySelector('.u-app')?.value?.trim();
+    const category = row.querySelector('.u-cat')?.value;
+    const start    = row.querySelector('.u-start')?.value;
+    const end      = row.querySelector('.u-end')?.value;
+    if (app && start && end) {
+      // Build ISO datetime using today's date
+      const today = new Date().toISOString().split('T')[0];
+      logs.push({
+        appName:   app,
+        category:  category || 'social',
+        startTime: `${today}T${start}:00`,
+        endTime:   `${today}T${end}:00`
+      });
+    }
+  });
+  return logs;
+}
+
+function renderScreenSense(data) {
+  console.log('ScreenSense raw response:', data);
+
+  const card          = document.getElementById('screensense-card');
+  const content       = document.getElementById('screensense-content');
+  const statusDisplay = document.getElementById('screensense-status-display');
+  const bcScreen      = document.getElementById('bc-screen');
+  const barScreen     = document.getElementById('bar-screen');
+  const resScore      = document.getElementById('res-score');
+
+  // ── Extract fields (handles various response shapes) ──────────
+  const isLocal   = data._local === true;
+  const localScore= data._localScore ?? null;
+  const logs      = data._logs ?? [];
+
+  const score     = data.score ?? data.behaviorScore ?? data.patternScore
+                  ?? data.digitalWellnessScore ?? data.wellness_score ?? null;
+  const risk      = data.riskLevel ?? data.risk ?? data.level
+                  ?? data.riskCategory ?? data.category ?? null;
+  const summary   = data.summary ?? data.message ?? data.insight
+                  ?? data.recommendation ?? data.feedback ?? null;
+  const appBreakdown = data.appBreakdown ?? data.apps ?? null;
+
+  // Total mins — from API or compute locally from logs
+  let totalMins = data.totalMinutes ?? data.total_minutes ?? data.screenTimeMinutes ?? null;
+  if (totalMins === null && logs.length) {
+    totalMins = Math.round(logs.reduce((sum, l) => {
+      const s = l.startTime ? new Date(l.startTime) : null;
+      const e = l.endTime   ? new Date(l.endTime)   : null;
+      return sum + (s && e ? Math.max(0,(e-s)/60000) : 0);
+    }, 0));
+  }
+
+  // ── Determine screen score ────────────────────────────────────
+  let screenScore = null;
+  if (score !== null) {
+    const raw = typeof score === 'string' ? parseFloat(score) : score;
+    screenScore = raw <= 1 ? raw * 100 : Math.min(raw, 100);
+    if (risk && risk.toLowerCase().includes('high') && screenScore > 50) {
+      screenScore = 100 - screenScore;
+    }
+  } else if (localScore !== null) {
+    screenScore = localScore; // fallback to locally computed score
+  }
+
+  // ── Risk label — derive locally if API didn't return one ─────
+  let displayRisk = risk;
+  if (!displayRisk && screenScore !== null) {
+    if      (screenScore >= 85) displayRisk = 'Low Risk';
+    else if (screenScore >= 65) displayRisk = 'Moderate';
+    else if (screenScore >= 40) displayRisk = 'High Risk';
+    else                        displayRisk = 'Very High Risk';
+  }
+
+  // ── Update breakdown card ─────────────────────────────────────
+  if (screenScore !== null) {
+    bcScreen.textContent = screenScore.toFixed(1);
+    bcScreen.style.color = 'var(--accent2)';
+    setTimeout(() => { barScreen.style.width = screenScore + '%'; }, 200);
+
+    // Recalculate overall score including screen time (15% weight)
+    // Get current scores from the bar widths
+    const sleepScore    = parseFloat(document.getElementById('bar-sleep').style.width)    || 0;
+    const mealsScore    = parseFloat(document.getElementById('bar-meals').style.width)    || 0;
+    const exerciseScore = parseFloat(document.getElementById('bar-exercise').style.width) || 0;
+    const newOverall    = (sleepScore * 0.35) + (mealsScore * 0.30) + (exerciseScore * 0.20) + (screenScore * 0.15);
+    resScore.textContent = newOverall.toFixed(1);
+  } else {
+    bcScreen.textContent = 'N/A';
+    bcScreen.style.color = 'var(--muted)';
+  }
+
+  // ── Build result card HTML ────────────────────────────────────
+  const riskColor = !displayRisk ? '#6b7a94'
+    : displayRisk.toLowerCase().includes('high')   ? '#f45a4a'
+    : displayRisk.toLowerCase().includes('medium') ? '#fb923c'
+    : '#4af4a0';
+
+  let html = `<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-bottom:16px">`;
+
+  if (screenScore !== null) {
+    html += `
+      <div>
+        <span style="color:var(--accent2);font-size:1.6rem;font-weight:800;font-family:'Syne',sans-serif">${screenScore.toFixed(1)}</span>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:2px">Digital Wellness Score</div>
+        <div style="height:5px;width:100px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-top:6px">
+          <div style="height:100%;width:${screenScore}%;background:var(--accent2);border-radius:4px;transition:width 1s ease"></div>
+        </div>
+      </div>`;
+  }
+  if (totalMins !== null) {
+    html += `
+      <div>
+        <span style="color:var(--text);font-size:1.3rem;font-weight:600">${totalMins}<span style="font-size:.9rem"> min</span></span>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:2px">Total Screen Time</div>
+      </div>`;
+  }
+  if (displayRisk) {
+    html += `
+      <div>
+        <span style="color:${riskColor};font-size:1rem;font-weight:700">${displayRisk}</span>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:2px">Risk Level</div>
+      </div>`;
+  }
+  html += `</div>`;
+
+  // Summary — from API or generate locally
+  const displaySummary = summary || (() => {
+    if (!screenScore) return null;
+    if (screenScore >= 85) return '✅ Your screen time is well-managed and unlikely to impact your routine stability.';
+    if (screenScore >= 65) return '⚠️ Moderate screen usage detected. Consider reducing social media time before bed.';
+    if (screenScore >= 40) return '🔴 High screen time may be disrupting your sleep and routine. Try setting app limits.';
+    return '🚨 Excessive screen time detected. This is significantly affecting your lifestyle stability.';
+  })();
+
+  if (displaySummary) {
+    const sourceTag = isLocal
+      ? `<span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-left:8px">(local estimate)</span>`
+      : `<span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--accent2);margin-left:8px">(via ScreenSense)</span>`;
+    html += `<div style="padding:12px 16px;background:rgba(74,184,244,0.06);border:1px solid rgba(74,184,244,0.15);border-left:3px solid var(--accent2);border-radius:8px;font-size:.85rem;line-height:1.6;color:var(--muted);margin-bottom:12px">${displaySummary}${sourceTag}</div>`;
+  }
+
+  // App breakdown if available
+  if (appBreakdown && Array.isArray(appBreakdown) && appBreakdown.length) {
+    html += `<div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">App Breakdown</div>`;
+    appBreakdown.slice(0,4).forEach(app => {
+      const name = app.appName ?? app.name ?? app.app ?? 'App';
+      const mins = app.minutes ?? app.duration ?? app.totalMinutes ?? '';
+      html += `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:.82rem">
+        <span style="color:var(--text)">${name}</span>
+        <span style="color:var(--muted);font-family:'DM Mono',monospace">${mins ? mins+' min' : ''}</span>
+      </div>`;
+    });
+  }
+
+  // Source label at bottom
+  html += `<div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:8px">${isLocal ? '⚡ Computed locally from your inputs' : '✓ Powered by ScreenSense API'}</div>`;
+
+  content.innerHTML = html;
+  card.style.display = 'block';
+
+  // Update services panel status dot
+  if (statusDisplay) {
+    statusDisplay.style.borderColor = 'var(--accent2)';
+    statusDisplay.innerHTML = `<span style="color:var(--accent2);font-weight:600">✓ Live · ${screenScore !== null ? 'Score: '+screenScore.toFixed(1) : 'Response received'}</span>`;
+  }
+}
+
+// ─── Usage row builder ─────────────────────────────────────
+function buildUsageRows() {
+  const container = document.getElementById('usage-logs');
+  container.innerHTML = '';
+  // Add 2 default rows
+  addUsageRow('Instagram', 'social', '22:00', '23:00');
+  addUsageRow('YouTube',   'entertainment', '21:00', '22:00');
+}
+
+function addUsageRow(app = '', cat = 'social', start = '', end = '') {
+  const container = document.getElementById('usage-logs');
+  const row = document.createElement('div');
+  row.className = 'usage-row';
+  row.style.cssText = 'display:grid;grid-template-columns:1.5fr 1.2fr 1fr 1fr auto;gap:10px;margin-bottom:10px;align-items:center';
+
+  const appOpts = APPS.map(a => `<option value="${a}" ${a===app?'selected':''}>${a}</option>`).join('');
+  const catOpts = CATS.map(c => `<option value="${c}" ${c===cat?'selected':''}>${c.charAt(0).toUpperCase()+c.slice(1)}</option>`).join('');
+
+  row.innerHTML = `
+    <select class="u-app" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 10px;font-family:'DM Sans',sans-serif;font-size:.85rem;outline:none">${appOpts}</select>
+    <select class="u-cat" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 10px;font-family:'DM Sans',sans-serif;font-size:.85rem;outline:none">${catOpts}</select>
+    <input type="time" class="u-start" value="${start}" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 10px;font-family:'DM Mono',monospace;font-size:.82rem;outline:none">
+    <input type="time" class="u-end"   value="${end}"   style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 10px;font-family:'DM Mono',monospace;font-size:.82rem;outline:none">
+    <button onclick="this.closest('.usage-row').remove()" style="background:rgba(244,90,74,0.1);border:1px solid rgba(244,90,74,0.2);border-radius:8px;color:#f45a4a;padding:9px 12px;cursor:pointer;font-size:.85rem">✕</button>
+  `;
+  container.appendChild(row);
+}
+
+// ─── Food Prediction API ──────────────────────────────────────
+const FOOD_API = 'http://food-api-env.eba-bh3rshef.us-east-1.elasticbeanstalk.com';
+
+async function callFoodAPI() {
+  try {
+    const logs = collectGroceryLogs();
+    const household = parseInt(document.getElementById('food-household')?.value) || 1;
+    const budget    = parseFloat(document.getElementById('food-budget')?.value)  || 80;
+
+    const payload = { household_size: household, grocery_logs: logs, budget };
+    console.log('Calling Food API:', payload);
+
+    const res = await fetch(`${FOOD_API}/predict`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    console.log('Food API status:', res.status);
+    if (!res.ok) { renderFoodFallback(logs, budget); return; }
+
+    const data = await res.json();
+    console.log('Food API response:', data);
+    renderFoodResult(data, logs, budget);
+  } catch(e) {
+    console.warn('Food API unavailable:', e.message);
+    const logs = collectGroceryLogs();
+    const budget = parseFloat(document.getElementById('food-budget')?.value) || 80;
+    renderFoodFallback(logs, budget);
+  }
+}
+
+function collectGroceryLogs() {
+  const rows = document.querySelectorAll('.grocery-row');
+  const logs = [];
+  rows.forEach(row => {
+    const name = row.querySelector('.g-name')?.value?.trim();
+    const qty  = parseFloat(row.querySelector('.g-qty')?.value)   || 1;
+    const price= parseFloat(row.querySelector('.g-price')?.value) || 0;
+    if (name) logs.push({ name, quantity: qty, price });
+  });
+  return logs;
+}
+
+function renderFoodResult(data, logs, budget) {
+  const card    = document.getElementById('food-card');
+  const content = document.getElementById('food-content');
+  const status  = document.getElementById('food-status-display');
+
+  const prediction   = data.prediction ?? data.predicted_spend ?? data.total ?? data.result ?? null;
+  const recommendation = data.recommendation ?? data.advice ?? data.message ?? null;
+  const items        = data.items ?? data.breakdown ?? null;
+
+  // Compute local total from logs
+  const localTotal = logs.reduce((s, l) => s + (l.price * l.quantity), 0);
+  const displayTotal = prediction ?? localTotal;
+  const remaining    = budget - displayTotal;
+  const pct          = Math.min(displayTotal / budget * 100, 100);
+  const barColor     = pct > 90 ? '#f45a4a' : pct > 70 ? '#fb923c' : '#a78bfa';
+
+  let html = `<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-bottom:14px">
+    <div>
+      <span style="color:#a78bfa;font-size:1.5rem;font-weight:800;font-family:'Syne',sans-serif">€${displayTotal.toFixed(2)}</span>
+      <div style="font-size:.75rem;color:var(--muted);margin-top:2px">${prediction !== null ? 'Predicted Spend' : 'Logged Spend'}</div>
+    </div>
+    <div>
+      <span style="color:${remaining>=0?'#4af4a0':'#f45a4a'};font-size:1.1rem;font-weight:600">€${Math.abs(remaining).toFixed(2)} ${remaining>=0?'remaining':'over budget'}</span>
+      <div style="font-size:.75rem;color:var(--muted);margin-top:2px">of €${budget} budget</div>
+    </div>
+  </div>
+  <div style="height:8px;background:var(--bg3);border-radius:6px;overflow:hidden;margin-bottom:12px">
+    <div style="height:100%;width:${pct}%;background:${barColor};border-radius:6px;transition:width 1s ease"></div>
+  </div>`;
+
+  if (recommendation) {
+    html += `<div style="padding:10px 14px;background:rgba(167,139,250,0.06);border:1px solid rgba(167,139,250,0.15);border-left:3px solid #a78bfa;border-radius:8px;font-size:.85rem;line-height:1.6;color:var(--muted);margin-bottom:10px">${recommendation}</div>`;
+  }
+
+  if (logs.length) {
+    html += `<div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">Items Logged</div>`;
+    logs.forEach(l => {
+      html += `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:.82rem">
+        <span style="color:var(--text)">${l.name} ×${l.quantity}</span>
+        <span style="color:#a78bfa;font-family:'DM Mono',monospace">€${(l.price*l.quantity).toFixed(2)}</span>
+      </div>`;
+    });
+  }
+
+  html += `<div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:8px">${prediction!==null?'✓ Powered by Food Prediction API':'⚡ Computed locally from your inputs'}</div>`;
+  content.innerHTML = html;
+  card.style.display = 'block';
+  if (status) { status.style.borderColor='#a78bfa'; status.innerHTML=`<span style="color:#a78bfa;font-weight:600">✓ €${displayTotal.toFixed(2)} ${prediction!==null?'predicted':'logged'}</span>`; }
+}
+
+function renderFoodFallback(logs, budget) {
+  renderFoodResult({}, logs, budget);
+}
+
+function buildGroceryRows() {
+  const container = document.getElementById('grocery-logs');
+  if (!container) return;
+  container.innerHTML = '';
+  addGroceryRow('Bread', 2, 2.50);
+  addGroceryRow('Milk',  3, 1.20);
+  addGroceryRow('Rice',  1, 3.00);
+}
+
+function addGroceryRow(name='', qty=1, price=0) {
+  const container = document.getElementById('grocery-logs');
+  if (!container) return;
+  const row = document.createElement('div');
+  row.className = 'grocery-row';
+  row.style.cssText = 'display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;margin-bottom:10px;align-items:center';
+  row.innerHTML = `
+    <input class="g-name"  type="text"   placeholder="Item name" value="${name}"  style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 12px;font-family:'DM Sans',sans-serif;font-size:.85rem;outline:none">
+    <input class="g-qty"   type="number" placeholder="Qty"        value="${qty}"   min="1" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 10px;font-family:'DM Mono',monospace;font-size:.85rem;outline:none">
+    <input class="g-price" type="number" placeholder="€ Price"    value="${price}" min="0" step="0.01" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 10px;font-family:'DM Mono',monospace;font-size:.85rem;outline:none">
+    <button onclick="this.closest('.grocery-row').remove()" style="background:rgba(244,90,74,0.1);border:1px solid rgba(244,90,74,0.2);border-radius:8px;color:#f45a4a;padding:9px 12px;cursor:pointer;font-size:.85rem">✕</button>
+  `;
+  container.appendChild(row);
+}
+
+// ─── Health Activity API ───────────────────────────────────────
+const HEALTH_API = 'http://13.60.233.151:5000';
+
+async function callHealthAPI() {
+  try {
+    const logs = collectHealthLogs();
+    if (!logs.length) return;
+
+    const payload = { userId: 'liferhythm-' + Date.now(), healthLogs: logs };
+    console.log('Calling Health API:', payload);
+
+    const res = await fetch(`${HEALTH_API}/api/health`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    console.log('Health API status:', res.status);
+    if (!res.ok) { renderHealthFallback(logs); return; }
+
+    const data = await res.json();
+    console.log('Health API response:', data);
+    renderHealthResult(data, logs);
+  } catch(e) {
+    console.warn('Health API unavailable:', e.message);
+    renderHealthFallback(collectHealthLogs());
+  }
+}
+
+function collectHealthLogs() {
+  const rows = document.querySelectorAll('.health-row');
+  const logs = [];
+  const today = new Date().toISOString().split('T')[0];
+  rows.forEach(row => {
+    const activity  = row.querySelector('.h-activity')?.value?.trim();
+    const category  = row.querySelector('.h-cat')?.value;
+    const steps     = parseInt(row.querySelector('.h-steps')?.value)     || 0;
+    const heartRate = parseInt(row.querySelector('.h-hr')?.value)        || 0;
+    const start     = row.querySelector('.h-start')?.value;
+    const end       = row.querySelector('.h-end')?.value;
+    if (activity && start && end) {
+      logs.push({ activityName: activity, category, steps, heartRate,
+        startTime: `${today}T${start}:00`, endTime: `${today}T${end}:00` });
+    }
+  });
+  return logs;
+}
+
+function renderHealthResult(data, logs) {
+  const card    = document.getElementById('health-card');
+  const content = document.getElementById('health-content');
+  const status  = document.getElementById('health-status-display');
+
+  const score      = data.score ?? data.healthScore ?? data.fitnessScore ?? null;
+  const summary    = data.summary ?? data.message ?? data.insight ?? null;
+  const totalSteps = data.totalSteps ?? logs.reduce((s,l)=>s+(l.steps||0),0);
+  const totalMins  = logs.reduce((s,l)=>{
+    const st=new Date(l.startTime), en=new Date(l.endTime);
+    return s + Math.max(0,(en-st)/60000);
+  },0);
+  const avgHR = logs.length ? Math.round(logs.reduce((s,l)=>s+(l.heartRate||0),0)/logs.length) : 0;
+
+  const displayScore = score !== null ? (score<=1?score*100:Math.min(score,100)) : Math.min(totalSteps/10000*100,100);
+  const scoreColor   = displayScore>=70?'#f472b6':displayScore>=40?'#fb923c':'#f45a4a';
+
+  let html = `<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-bottom:14px">
+    <div>
+      <span style="color:#f472b6;font-size:1.5rem;font-weight:800;font-family:'Syne',sans-serif">${displayScore.toFixed(1)}</span>
+      <div style="font-size:.75rem;color:var(--muted);margin-top:2px">Health Score</div>
+      <div style="height:5px;width:80px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-top:4px">
+        <div style="height:100%;width:${displayScore}%;background:#f472b6;border-radius:4px;transition:width 1s ease"></div>
+      </div>
+    </div>
+    ${totalSteps>0?`<div><span style="color:var(--text);font-size:1.1rem;font-weight:600">${totalSteps.toLocaleString()}</span><div style="font-size:.75rem;color:var(--muted);margin-top:2px">Total Steps</div></div>`:''}
+    ${totalMins>0?`<div><span style="color:var(--accent);font-size:1.1rem;font-weight:600">${Math.round(totalMins)} min</span><div style="font-size:.75rem;color:var(--muted);margin-top:2px">Active Time</div></div>`:''}
+    ${avgHR>0?`<div><span style="color:#fb923c;font-size:1.1rem;font-weight:600">${avgHR} bpm</span><div style="font-size:.75rem;color:var(--muted);margin-top:2px">Avg Heart Rate</div></div>`:''}
+  </div>`;
+
+  if (summary) {
+    html += `<div style="padding:10px 14px;background:rgba(244,114,182,0.06);border:1px solid rgba(244,114,182,0.15);border-left:3px solid #f472b6;border-radius:8px;font-size:.85rem;line-height:1.6;color:var(--muted);margin-bottom:10px">${summary}</div>`;
+  }
+
+  if (logs.length) {
+    html += `<div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px">Activities</div>`;
+    logs.forEach(l => {
+      const mins = Math.round((new Date(l.endTime)-new Date(l.startTime))/60000);
+      html += `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:.82rem">
+        <span style="color:var(--text)">${l.activityName} <span style="color:var(--muted);font-size:.78rem">${l.category}</span></span>
+        <span style="color:#f472b6;font-family:'DM Mono',monospace">${mins}min${l.steps?` · ${l.steps.toLocaleString()} steps`:''}</span>
+      </div>`;
+    });
+  }
+
+  html += `<div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:8px">${score!==null?'✓ Powered by Health Activity API':'⚡ Computed locally from your inputs'}</div>`;
+  content.innerHTML = html;
+  card.style.display = 'block';
+  if (status) { status.style.borderColor='#f472b6'; status.innerHTML=`<span style="color:#f472b6;font-weight:600">✓ Score: ${displayScore.toFixed(1)}</span>`; }
+}
+
+function renderHealthFallback(logs) { renderHealthResult({}, logs); }
+
+function buildHealthRows() {
+  const container = document.getElementById('health-logs');
+  if (!container) return;
+  container.innerHTML = '';
+  addHealthRow('Walking', 'Fitness', 5000, 72, '08:00', '08:45');
+  addHealthRow('Cycling', 'Fitness', 0,    85, '17:00', '17:30');
+}
+
+const ACTIVITIES = ['Walking','Running','Cycling','Swimming','Gym','Yoga','Pilates','HIIT','Football','Basketball','Other'];
+const H_CATS     = ['Fitness','Cardio','Strength','Flexibility','Sport','Recovery','Other'];
+
+function addHealthRow(act='', cat='Fitness', steps=0, hr=0, start='', end='') {
+  const container = document.getElementById('health-logs');
+  if (!container) return;
+  const row = document.createElement('div');
+  row.className = 'health-row';
+  row.style.cssText = 'display:grid;grid-template-columns:1.4fr 1fr 0.8fr 0.8fr 0.9fr 0.9fr auto;gap:8px;margin-bottom:10px;align-items:center';
+  const actOpts = ACTIVITIES.map(a=>`<option value="${a}" ${a===act?'selected':''}>${a}</option>`).join('');
+  const catOpts = H_CATS.map(c=>`<option value="${c}" ${c===cat?'selected':''}>${c}</option>`).join('');
+  const sel = "background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 8px;font-family:'DM Sans',sans-serif;font-size:.82rem;outline:none";
+  const inp = "background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 8px;font-family:'DM Mono',monospace;font-size:.8rem;outline:none;width:100%";
+  row.innerHTML = `
+    <select class="h-activity" style="${sel}">${actOpts}</select>
+    <select class="h-cat"      style="${sel}">${catOpts}</select>
+    <input class="h-steps" type="number" placeholder="Steps" value="${steps}" min="0" style="${inp}">
+    <input class="h-hr"    type="number" placeholder="BPM"   value="${hr}"    min="0" max="220" style="${inp}">
+    <input class="h-start" type="time"   value="${start}" style="${inp}">
+    <input class="h-end"   type="time"   value="${end}"   style="${inp}">
+    <button onclick="this.closest('.health-row').remove()" style="background:rgba(244,90,74,0.1);border:1px solid rgba(244,90,74,0.2);border-radius:8px;color:#f45a4a;padding:8px 10px;cursor:pointer;font-size:.85rem">✕</button>
+  `;
+  container.appendChild(row);
+}
+
+// ─── Reset ───────────────────────────────────────────────────
+function resetForm() {
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('alerts-section').style.display = 'none';
+  document.getElementById('recs-section').style.display = 'none';
+  document.getElementById('weather-card').style.display = 'none';
+  document.getElementById('screensense-card').style.display = 'none';
+  document.getElementById('food-card').style.display = 'none';
+  document.getElementById('health-card').style.display = 'none';
+  gotoStep(0);
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+</script>
+</body>
+</html>

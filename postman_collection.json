@@ -1,0 +1,193 @@
+{
+  "info": {
+    "name": "Routine Stability Index API",
+    "description": "Test collection for all endpoints of the Routine Stability Index API. Import this file into Postman: File → Import → Upload Files.",
+    "_postman_id": "routine-stability-api-v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string",
+      "description": "Change to your Cloud Run URL after deployment"
+    }
+  ],
+  "item": [
+    {
+      "name": "🟢 Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "health"]
+        },
+        "description": "Verify the API is running. Expected: {\"status\": \"healthy\"}"
+      },
+      "response": []
+    },
+    {
+      "name": "ℹ️ Root Info",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": ["{{baseUrl}}"],
+          "path": [""]
+        },
+        "description": "Service info and link to Swagger docs."
+      },
+      "response": []
+    },
+    {
+      "name": "⭐ Full Stability Analysis (Good routine)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": \"postman-test-good\",\n  \"sleep\": {\n    \"sleep_times\": [\"23:00\", \"23:10\", \"23:05\", \"23:00\", \"23:15\", \"23:30\", \"23:00\"],\n    \"wake_times\":  [\"07:00\", \"07:05\", \"07:00\", \"07:00\", \"07:10\", \"07:30\", \"07:00\"]\n  },\n  \"meals\": [\n    {\"breakfast\": \"08:00\", \"lunch\": \"13:00\", \"dinner\": \"19:00\"},\n    {\"breakfast\": \"08:05\", \"lunch\": \"13:05\", \"dinner\": \"19:10\"},\n    {\"breakfast\": \"08:00\", \"lunch\": \"12:55\", \"dinner\": \"19:00\"},\n    {\"breakfast\": \"08:10\", \"lunch\": \"13:00\", \"dinner\": \"19:15\"},\n    {\"breakfast\": \"08:00\", \"lunch\": \"13:10\", \"dinner\": \"19:00\"}\n  ],\n  \"exercise\": {\n    \"frequency_per_week\": 5,\n    \"duration_minutes\": 40,\n    \"types\": [\"running\", \"yoga\", \"cycling\"]\n  }\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/stability",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "stability"]
+        },
+        "description": "Expects a high score (Excellent/Good label). Consistent sleep, regular meals, good exercise."
+      },
+      "response": []
+    },
+    {
+      "name": "⭐ Full Stability Analysis (Poor routine)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"user_id\": \"postman-test-poor\",\n  \"sleep\": {\n    \"sleep_times\": [\"23:00\", \"02:00\", \"01:30\", \"00:00\", \"23:00\", \"03:00\", \"04:00\"],\n    \"wake_times\":  [\"07:00\", \"10:00\", \"09:30\", \"08:00\", \"07:00\", \"11:00\", \"12:00\"]\n  },\n  \"meals\": [\n    {\"breakfast\": \"07:00\", \"lunch\": \"12:00\", \"dinner\": \"18:00\"},\n    {\"breakfast\": \"10:30\", \"lunch\": \"15:00\", \"dinner\": \"21:30\"},\n    {\"breakfast\": \"09:00\", \"lunch\": \"16:00\", \"dinner\": \"22:00\"},\n    {\"breakfast\": \"11:00\", \"lunch\": \"17:00\", \"dinner\": \"23:00\"},\n    {\"breakfast\": \"08:00\", \"lunch\": \"13:00\", \"dinner\": \"20:00\"}\n  ],\n  \"exercise\": {\n    \"frequency_per_week\": 0,\n    \"duration_minutes\": 0,\n    \"types\": []\n  }\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/stability",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "stability"]
+        },
+        "description": "Expects a low score (Critical/Needs Improvement). Irregular sleep, erratic meals, no exercise."
+      },
+      "response": []
+    },
+    {
+      "name": "🌙 Sleep Score Only",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sleep_times\": [\"23:00\", \"23:00\", \"23:00\", \"23:00\", \"23:00\"],\n  \"wake_times\":  [\"07:00\", \"07:00\", \"07:00\", \"07:00\", \"07:00\"]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/sleep",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "sleep"]
+        },
+        "description": "Perfect consistency – expect score near 100."
+      },
+      "response": []
+    },
+    {
+      "name": "🍽️ Meal Score Only",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"meals\": [\n    {\"breakfast\": \"08:00\", \"lunch\": \"13:00\", \"dinner\": \"19:00\"},\n    {\"breakfast\": \"08:15\", \"lunch\": \"13:10\", \"dinner\": \"19:15\"},\n    {\"breakfast\": \"08:00\", \"lunch\": \"12:45\", \"dinner\": \"19:30\"},\n    {\"breakfast\": \"09:00\", \"lunch\": \"14:00\", \"dinner\": \"20:00\"},\n    {\"breakfast\": \"08:05\", \"lunch\": \"13:05\", \"dinner\": \"19:00\"}\n  ]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/meals",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "meals"]
+        },
+        "description": "Mostly consistent meals, dinner drifts slightly."
+      },
+      "response": []
+    },
+    {
+      "name": "🏃 Exercise Score Only",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"frequency_per_week\": 4,\n  \"duration_minutes\": 45,\n  \"types\": [\"running\", \"yoga\", \"cycling\"]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/exercise",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "exercise"]
+        },
+        "description": "180 min/week with 3 activity types. Expect score ~100."
+      },
+      "response": []
+    },
+    {
+      "name": "❌ Error – Missing body",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/stability",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "stability"]
+        },
+        "description": "Expects a 422 Unprocessable Entity error from FastAPI validation."
+      },
+      "response": []
+    },
+    {
+      "name": "❌ Error – Bad time format",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sleep_times\": [\"not-a-time\", \"also-bad\"],\n  \"wake_times\":  [\"7am\", \"eight\"]\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/sleep",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "sleep"]
+        },
+        "description": "Expects score=0 with a helpful error alert in the response."
+      },
+      "response": []
+    }
+  ]
+}
